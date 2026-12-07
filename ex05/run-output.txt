@@ -1,0 +1,208 @@
+root@rikkei-lab:/banking-project# docker compose up -d
+ Network banking-network  Creating
+ Network banking-network  Created
+ Volume pg-data  Creating
+ Volume pg-data  Created
+ Container core-db  Creating
+ Container core-db  Created
+ Container account-service  Creating
+ Container account-service  Created
+ Container transaction-service  Creating
+ Container transaction-service  Created
+ Container api-gateway  Creating
+ Container api-gateway  Created
+ Container core-db  Starting
+ Container core-db  Started
+ Container core-db  Waiting
+ Container core-db  Healthy
+ Container account-service  Starting
+ Container account-service  Started
+ Container core-db  Waiting
+ Container core-db  Healthy
+ Container transaction-service  Starting
+ Container transaction-service  Started
+ Container api-gateway  Starting
+ Container api-gateway  Started
+root@rikkei-lab:/banking-project# sleep 18; docker compose ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"
+NAME                  STATUS                    PORTS
+account-service       Up 19 seconds             0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+api-gateway           Up 18 seconds             0.0.0.0:80->8080/tcp, [::]:80->8080/tcp
+core-db               Up 29 seconds (healthy)   5432/tcp
+transaction-service   Up 18 seconds             0.0.0.0:8081->8080/tcp, [::]:8081->8080/tcp
+root@rikkei-lab:/banking-project# newman banking-gateway.postman_collection.json
+newman
+
+Banking System
+
+❏ 1. Create accounts
+↳ Create account A
+  POST http://localhost/api/v1/accounts [201 Created, 241B, 625ms]
+  ✓  Create account A: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 5000000,
+  │   createdAt: '2026-12-07T15:47:56.11402
+  │ 4097Z',
+  │   id: 1
+  │ }
+  └
+
+↳ Create account B
+  POST http://localhost/api/v1/accounts [201 Created, 239B, 24ms]
+  ✓  Create account B: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   accountNumber: '2002002002',
+  │   ownerName: 'Tran Thi B',
+  │   balance: 1000000,
+  │   createdAt: '2026-12-07T15:47:56.25691
+  │ 0540Z',
+  │   id: 2
+  │ }
+  └
+
+❏ 2. Query accounts
+↳ Get account A
+  GET http://localhost/api/v1/accounts/1001001001 [200 OK, 236B, 37ms]
+  ✓  Get account A: HTTP 200
+  ┌
+  │ '200 OK', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 5000000,
+  │   createdAt: '2026-12-07T15:47:56.11402
+  │ 4Z',
+  │   id: 1
+  │ }
+  └
+
+↳ List accounts
+  GET http://localhost/api/v1/accounts [200 OK, 364B, 29ms]
+  ✓  List accounts: HTTP 200
+  ┌
+  │ '200 OK', [
+  │   {
+  │     accountNumber: '1001001001',
+  │     ownerName: 'Nguyen Van A',
+  │     balance: 5000000,
+  │     createdAt: '2026-12-07T15:47:56.114
+  │ 024Z',
+  │     id: 1
+  │   },
+  │   {
+  │     accountNumber: '2002002002',
+  │     ownerName: 'Tran Thi B',
+  │     balance: 1000000,
+  │     createdAt: '2026-12-07T15:47:56.256
+  │ 911Z',
+  │     id: 2
+  │   }
+  │ ]
+  └
+
+❏ 3. Transfers
+↳ Transfer A to B
+  POST http://localhost/api/v1/transactions/transfer [201 Created, 280B, 396ms]
+  ✓  Transfer A to B: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   requestId: '2fa7d500',
+  │   fromAccount: '1001001001',
+  │   toAccount: '2002002002',
+  │   amount: 1500000,
+  │   status: 'COMPLETED',
+  │   createdAt: '2026-12-07T15:47:56.65894
+  │ 1974Z',
+  │   id: 1
+  │ }
+  └
+
+↳ Transfer from missing account
+  POST http://localhost/api/v1/transactions/transfer [404 Not Found, 235B, 52ms]
+  ✓  Transfer from missing account: HTTP 404
+  ┌
+  │ '404 Not Found', {
+  │   timestamp: '2026-12-07T15:47:56.834Z'
+  │ ,
+  │   status: 404,
+  │   error: 'Not Found',
+  │   path: '/api/v1/transactions/transfer'
+  │ 
+  │ }
+  └
+
+↳ Get account A after transfer
+  GET http://localhost/api/v1/accounts/1001001001 [200 OK, 236B, 13ms]
+  ✓  Get account A after transfer: HTTP 200
+  ┌
+  │ '200 OK', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 3500000,
+  │   createdAt: '2026-12-07T15:47:56.11402
+  │ 4Z',
+  │   id: 1
+  │ }
+  └
+  ✓  Balance of A is 3500000
+
+↳ List transactions
+  GET http://localhost/api/v1/transactions [200 OK, 277B, 138ms]
+  ✓  List transactions: HTTP 200
+  ┌
+  │ '200 OK', [
+  │   {
+  │     requestId: '2fa7d500',
+  │     fromAccount: '1001001001',
+  │     toAccount: '2002002002',
+  │     amount: 1500000,
+  │     status: 'COMPLETED',
+  │     createdAt: '2026-12-07T15:47:56.658
+  │ 942Z',
+  │     id: 1
+  │   }
+  │ ]
+  └
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                  8 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                  8 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  0 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                  9 │                  0 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 1459ms                                        │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 1.21kB (approx)                              │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 164ms [min: 13ms, max: 625ms, s.d.: 211ms] │
+└───────────────────────────────────────────────────────────────────┘
+root@rikkei-lab:/banking-project# curl -s -i http://localhost/api/v1/accounts/2002002002; echo
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 125
+Date: Mon, 07 Dec 2026 15:47:57 GMT
+
+{"accountNumber":"2002002002","ownerName":"Tran Thi B","balance":2500000.00,"createdAt":"2026-12-07T15:47:56.256911Z","id":2}
+root@rikkei-lab:/banking-project# curl -s -i http://localhost/api/v1/transactions; echo
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 168
+Date: Mon, 07 Dec 2026 15:47:57 GMT
+
+[{"requestId":"2fa7d500","fromAccount":"1001001001","toAccount":"2002002002","amount":1500000.00,"status":"COMPLETED","createdAt":"2026-12-07T15:47:56.658942Z","id":1}]
+root@rikkei-lab:/banking-project# curl -s -o /dev/null -w "%{http_code}\n" http://localhost/api/v1/unknown
+404
+root@rikkei-lab:/banking-project# docker compose logs --no-color account-service transaction-service | grep -E "\[[0-9a-f]{8}\]" | sort -t"|" -k2 | sed -E "s/\| [0-9-]+T([0-9:.]+)Z +(INFO|WARN) +1 --- \[[^]]+\] \[[^]]+\] /| \1 \2 /" | head -4
+transaction-service  | 15:47:56.546 INFO c.b.transaction.TransferController       : [2fa7d500] Transfer request 1001001001 -> 2002002002 amount 1500000
+transaction-service  | 15:47:56.547 INFO com.banking.transaction.AccountClient    : [2fa7d500] -> GET http://account-service:8080/api/v1/accounts/1001001001
+account-service      | 15:47:56.570 INFO com.banking.account.AccountController    : [2fa7d500] GET account 1001001001 -> found
+transaction-service  | 15:47:56.582 INFO com.banking.transaction.AccountClient    : [2fa7d500] <- 200 account 1001001001 (balance 5000000.00)

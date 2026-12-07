@@ -1,0 +1,80 @@
+name: banking
+
+services:
+  core-db:
+    image: postgres:16-alpine
+    container_name: core-db
+    environment:
+      POSTGRES_DB: banking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    # No "ports": PostgreSQL is reachable only from containers on banking-network
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP check: the temporary server used during first init listens on the unix socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d banking_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - banking-network
+
+  account-service:
+    build: ./account-service
+    image: account-service:latest
+    container_name: account-service
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://core-db:5432/banking_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    depends_on:
+      core-db:
+        condition: service_healthy
+    networks:
+      - banking-network
+
+  transaction-service:
+    build: ./transaction-service
+    image: transaction-service:latest
+    container_name: transaction-service
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://core-db:5432/banking_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      # Container DNS name on banking-network, not localhost or a fixed IP
+      ACCOUNT_SERVICE_URL: http://account-service:8080
+    depends_on:
+      core-db:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+    networks:
+      - banking-network
+
+  api-gateway:
+    build: ./api-gateway
+    image: api-gateway:latest
+    container_name: api-gateway
+    # Single point of entry: host port 80 (HTTP) -> gateway 8080
+    ports:
+      - "80:8080"
+    depends_on:
+      - account-service
+      - transaction-service
+    networks:
+      - banking-network
+
+networks:
+  banking-network:
+    name: banking-network
+    driver: bridge
+
+# Named volume: survives "docker compose down" (only "down -v" deletes it)
+volumes:
+  pg-data:
+    name: pg-data
